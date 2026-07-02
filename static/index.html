@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeRecall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F5F7FA;
+    --grid:#E3E9F2;
+    --ink:#182A4E;
+    --ink-soft:#5A6B8C;
+    --card:#FFFFFF;
+    --line:#C9D4E4;
+    --accent:#2946D8;
+    --fail:#B9382B;
+    --hard:#B06E12;
+    --good:#237A46;
+    --easy:#2946D8;
+    --display:'Space Grotesk',system-ui,sans-serif;
+    --body:system-ui,-apple-system,'Segoe UI',sans-serif;
+    --mono:ui-monospace,'SF Mono',Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;
+    background:var(--paper);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),
+                     linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:28px 28px;
+    min-height:100vh;
+  }
+  a{color:var(--accent)}
+  button{font-family:var(--body);cursor:pointer}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .hidden{display:none !important}
+
+  /* ---------- top bar ---------- */
+  header{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    padding:14px 24px;border-bottom:2px solid var(--ink);background:var(--card);
+  }
+  .wordmark{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-0.5px}
+  .wordmark span{color:var(--accent)}
+  #stats-strip{display:flex;gap:14px;margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+  #stats-strip b{color:var(--ink);font-weight:600}
+  #whoami{font-size:12px;color:var(--ink-soft)}
+  #logout-btn{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:5px 12px;font-size:12px;color:var(--ink)}
+  #logout-btn:hover{border-color:var(--ink)}
+
+  main{max-width:1060px;margin:0 auto;padding:28px 24px 64px}
+
+  /* ---------- auth ---------- */
+  #auth-view{max-width:380px;margin:9vh auto 0}
+  .panel{background:var(--card);border:1.5px solid var(--ink);border-radius:12px;padding:26px;box-shadow:6px 6px 0 rgba(24,42,78,.08)}
+  #auth-view h1{font-family:var(--display);font-size:26px;margin:0 0 4px}
+  #auth-view p{margin:0 0 18px;color:var(--ink-soft);font-size:14px}
+  label{display:block;font-size:12px;font-weight:600;margin:12px 0 4px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em}
+  input,select{
+    width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:7px;
+    font-size:15px;font-family:var(--body);background:var(--card);color:var(--ink)
+  }
+  input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px rgba(41,70,216,.15)}
+  .auth-actions{display:flex;gap:10px;margin-top:20px}
+  .btn-primary{
+    flex:1;padding:10px;border:none;border-radius:7px;background:var(--accent);color:#fff;
+    font-weight:600;font-size:14px
+  }
+  .btn-primary:hover{background:#1E36AE}
+  .btn-ghost{flex:1;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font-size:14px}
+  .btn-ghost:hover{border-color:var(--ink)}
+  #auth-error{color:var(--fail);font-size:13px;min-height:18px;margin-top:12px}
+  .demo-hint{margin-top:16px;font-size:12px;color:var(--ink-soft)}
+  .demo-hint code{font-family:var(--mono);background:var(--paper);padding:1px 5px;border-radius:4px}
+
+  /* ---------- app layout ---------- */
+  #app-view{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+  @media(max-width:840px){#app-view{grid-template-columns:1fr}}
+  h2{font-family:var(--display);font-size:17px;margin:0 0 14px;display:flex;align-items:baseline;gap:8px}
+  h2 .count{font-family:var(--mono);font-size:12px;color:var(--ink-soft);font-weight:400}
+
+  /* ---------- the rep stack (signature) ---------- */
+  #stack-wrap{position:relative;margin-bottom:10px}
+  .stack-card{
+    position:relative;background:var(--card);border:1.5px solid var(--ink);border-radius:12px;
+    padding:22px 22px 18px;box-shadow:6px 6px 0 rgba(24,42,78,.08);z-index:2;
+  }
+  .sliver{position:absolute;left:8px;right:-4px;height:14px;background:var(--card);
+    border:1.5px solid var(--ink);border-radius:0 0 10px 10px;border-top:none;z-index:1}
+  .sliver.s1{bottom:-8px}
+  .sliver.s2{bottom:-15px;left:16px;right:-8px;z-index:0;opacity:.6}
+  .card-pattern{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+  .card-title{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 4px;line-height:1.2}
+  .card-title a{color:inherit;text-decoration:none;border-bottom:2px solid var(--grid)}
+  .card-title a:hover{border-color:var(--accent)}
+  .card-meta{font-family:var(--mono);font-size:12px;color:var(--ink-soft);margin-bottom:14px}
+  .card-notes{font-size:13px;color:var(--ink-soft);white-space:pre-wrap;margin:0 0 14px;border-left:3px solid var(--grid);padding-left:10px}
+  .prompt{font-size:13px;color:var(--ink);margin:0 0 12px}
+  .grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .grade{padding:9px 4px;border-radius:7px;border:1.5px solid;background:var(--card);font-weight:600;font-size:13px}
+  .grade small{display:block;font-weight:400;font-size:10px;font-family:var(--mono);margin-top:1px;opacity:.75}
+  .grade.g0{color:var(--fail);border-color:var(--fail)}   .grade.g0:hover{background:var(--fail);color:#fff}
+  .grade.g1{color:var(--hard);border-color:var(--hard)}   .grade.g1:hover{background:var(--hard);color:#fff}
+  .grade.g2{color:var(--good);border-color:var(--good)}   .grade.g2:hover{background:var(--good);color:#fff}
+  .grade.g3{color:var(--easy);border-color:var(--easy)}   .grade.g3:hover{background:var(--easy);color:#fff}
+  #card-confirm{font-family:var(--mono);font-size:13px;color:var(--good);min-height:20px;margin-top:10px}
+  #remaining-note{font-family:var(--mono);font-size:12px;color:var(--ink-soft);margin-top:22px}
+  .empty{background:var(--card);border:1.5px dashed var(--line);border-radius:12px;padding:26px;color:var(--ink-soft);font-size:14px;text-align:center}
+
+  /* ---------- add form + library ---------- */
+  #add-form{margin-bottom:30px}
+  #add-form .panel{box-shadow:none;border-width:1px;border-color:var(--line)}
+  #add-form .btn-primary{margin-top:16px;flex:none;width:100%}
+  #add-error{color:var(--fail);font-size:13px;min-height:16px;margin-top:8px}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+  th{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--ink);font-weight:600}
+  td{padding:8px 10px;border-bottom:1px solid var(--grid)}
+  tr:last-child td{border-bottom:none}
+  td.mono{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .due-now{color:var(--fail);font-weight:600}
+  footer{margin-top:40px;font-size:12px;color:var(--ink-soft);text-align:center}
+  @media(prefers-reduced-motion:no-preference){
+    .stack-card{transition:transform .15s ease}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wordmark">Code<span>Recall</span></div>
+  <div id="stats-strip" class="hidden"></div>
+  <span id="whoami" class="hidden"></span>
+  <button id="logout-btn" class="hidden">Log out</button>
+</header>
+
+<main>
+
+  <!-- ============ AUTH ============ -->
+  <div id="auth-view">
+    <div class="panel">
+      <h1>Code<span style="color:var(--accent)">Recall</span></h1>
+      <p>Spaced repetition for coding interview reps. Log each problem, grade every cold rep, and the scheduler decides when you see it again.</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="8+ characters">
+      <div class="auth-actions">
+        <button id="login-btn" class="btn-primary">Log in</button>
+        <button id="register-btn" class="btn-ghost">Create account</button>
+      </div>
+      <div id="auth-error" role="alert"></div>
+      <div class="demo-hint">Just looking? Use the demo account: <code>demo@coderecall.app</code> / <code>try-coderecall</code></div>
+    </div>
+  </div>
+
+  <!-- ============ APP ============ -->
+  <div id="app-view" class="hidden">
+
+    <section id="queue-section">
+      <h2>Due now <span class="count" id="queue-count"></span></h2>
+      <div id="stack-wrap"></div>
+      <div id="remaining-note"></div>
+    </section>
+
+    <section>
+      <div id="add-form">
+        <h2>Add a problem</h2>
+        <div class="panel">
+          <label for="p-name">Name</label>
+          <input id="p-name" placeholder="e.g. Group Anagrams">
+          <label for="p-url">Link (optional)</label>
+          <input id="p-url" placeholder="https://leetcode.com/problems/...">
+          <label for="p-pattern">Pattern (optional)</label>
+          <input id="p-pattern" placeholder="e.g. Arrays &amp; Hashing">
+          <label for="p-notes">Notes (optional)</label>
+          <input id="p-notes" placeholder="The one-line insight, in your words">
+          <button id="add-btn" class="btn-primary">Add to rotation</button>
+          <div id="add-error" role="alert"></div>
+        </div>
+      </div>
+
+      <h2>Library <span class="count" id="library-count"></span></h2>
+      <div id="library"></div>
+    </section>
+
+  </div>
+
+  <footer>CodeRecall &middot; a spaced-repetition trainer for interview prep</footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TOKEN_KEY = "cr_token";
+const EMAIL_KEY = "cr_email";
+
+function token() { return localStorage.getItem(TOKEN_KEY); }
+
+async function api(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (token()) headers["Authorization"] = "Bearer " + token();
+  const res = await fetch(path, { ...options, headers });
+  if (res.status === 401 && token()) { logout(); throw new Error("Session expired. Log in again."); }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = typeof body.detail === "string" ? body.detail : "Something went wrong. Try again.";
+    throw new Error(detail);
+  }
+  return body;
+}
+
+/* ---------- auth ---------- */
+async function authenticate(path) {
+  $("auth-error").textContent = "";
+  try {
+    const body = { email: $("email").value, password: $("password").value };
+    const out = await api(path, { method: "POST", body: JSON.stringify(body) });
+    localStorage.setItem(TOKEN_KEY, out.token);
+    localStorage.setItem(EMAIL_KEY, out.email);
+    showApp();
+  } catch (e) { $("auth-error").textContent = e.message; }
+}
+function logout() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(EMAIL_KEY);
+  $("app-view").classList.add("hidden");
+  ["stats-strip","whoami","logout-btn"].forEach(id => $(id).classList.add("hidden"));
+  $("auth-view").classList.remove("hidden");
+}
+
+/* ---------- data + rendering ---------- */
+let queue = [];
+
+async function loadAll() {
+  const [q, problems, stats] = await Promise.all([api("/queue"), api("/problems"), api("/stats")]);
+  queue = q;
+  renderQueue();
+  renderLibrary(problems);
+  renderStats(stats);
+}
+
+function renderStats(s) {
+  $("stats-strip").innerHTML =
+    `<span><b>${s.due_today}</b> due</span>` +
+    `<span><b>${s.problems}</b> tracked</span>` +
+    `<span><b>${s.reps_last_7_days}</b> reps this week</span>` +
+    `<span><b>${s.total_reps}</b> all time</span>`;
+}
+
+function esc(text) {
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function renderQueue() {
+  $("queue-count").textContent = queue.length ? queue.length + " in the stack" : "";
+  const wrap = $("stack-wrap");
+  if (!queue.length) {
+    wrap.innerHTML = `<div class="empty">Nothing due. Add a problem to start its cycle, or come back tomorrow.</div>`;
+    $("remaining-note").textContent = "";
+    return;
+  }
+  const p = queue[0];
+  const title = p.url
+    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>`
+    : esc(p.name);
+  const meta = p.rep_count === 0
+    ? "first rep"
+    : `rep ${p.rep_count + 1} &middot; last interval ${p.interval_days}d &middot; ease ${p.ease.toFixed(2)}`;
+  wrap.innerHTML = `
+    <div class="stack-card">
+      ${p.pattern ? `<div class="card-pattern">${esc(p.pattern)}</div>` : ""}
+      <h3 class="card-title">${title}</h3>
+      <div class="card-meta">${meta}</div>
+      ${p.notes ? `<p class="card-notes">${esc(p.notes)}</p>` : ""}
+      <p class="prompt">Write it cold, narrate the data flow, then grade yourself honestly:</p>
+      <div class="grades">
+        <button class="grade g0" data-grade="0">Failed<small>reset to 1d</small></button>
+        <button class="grade g1" data-grade="1">Hard<small>stay close</small></button>
+        <button class="grade g2" data-grade="2">Good<small>grow</small></button>
+        <button class="grade g3" data-grade="3">Easy<small>grow extra</small></button>
+      </div>
+      <div id="card-confirm"></div>
+    </div>
+    ${queue.length > 1 ? '<div class="sliver s1"></div>' : ""}
+    ${queue.length > 2 ? '<div class="sliver s2"></div>' : ""}`;
+  $("remaining-note").textContent =
+    queue.length > 1 ? (queue.length - 1) + " more after this one" : "Last one in today's stack";
+  wrap.querySelectorAll(".grade").forEach(btn =>
+    btn.addEventListener("click", () => logRep(p.id, Number(btn.dataset.grade))));
+}
+
+async function logRep(problemId, grade) {
+  try {
+    const updated = await api(`/problems/${problemId}/reps`, {
+      method: "POST", body: JSON.stringify({ grade }),
+    });
+    const days = updated.interval_days;
+    $("card-confirm").textContent = `Logged. Next rep in ${days} day${days === 1 ? "" : "s"}.`;
+    setTimeout(loadAll, 700);
+  } catch (e) { $("card-confirm").textContent = e.message; }
+}
+
+function renderLibrary(problems) {
+  $("library-count").textContent = problems.length ? problems.length + " problems" : "";
+  if (!problems.length) {
+    $("library").innerHTML = `<div class="empty">Your library is empty. Every problem you add starts its rep cycle today.</div>`;
+    return;
+  }
+  const today = new Date(); today.setHours(0,0,0,0);
+  const rows = problems.map(p => {
+    const due = new Date(p.next_due + "T00:00:00");
+    const dueLabel = due <= today
+      ? '<span class="due-now">today</span>'
+      : due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const name = p.url
+      ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>`
+      : esc(p.name);
+    return `<tr>
+      <td>${name}</td>
+      <td>${esc(p.pattern || "")}</td>
+      <td class="mono">${p.rep_count}</td>
+      <td class="mono">${p.interval_days}d</td>
+      <td class="mono">${dueLabel}</td>
+    </tr>`;
+  }).join("");
+  $("library").innerHTML = `<table>
+    <thead><tr><th>Problem</th><th>Pattern</th><th>Reps</th><th>Interval</th><th>Next due</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+/* ---------- add problem ---------- */
+async function addProblem() {
+  $("add-error").textContent = "";
+  try {
+    await api("/problems", {
+      method: "POST",
+      body: JSON.stringify({
+        name: $("p-name").value.trim(),
+        url: $("p-url").value.trim(),
+        pattern: $("p-pattern").value.trim(),
+        notes: $("p-notes").value.trim(),
+      }),
+    });
+    ["p-name","p-url","p-pattern","p-notes"].forEach(id => $(id).value = "");
+    await loadAll();
+  } catch (e) { $("add-error").textContent = e.message; }
+}
+
+/* ---------- boot ---------- */
+function showApp() {
+  $("auth-view").classList.add("hidden");
+  $("app-view").classList.remove("hidden");
+  ["stats-strip","whoami","logout-btn"].forEach(id => $(id).classList.remove("hidden"));
+  $("whoami").textContent = localStorage.getItem(EMAIL_KEY) || "";
+  loadAll().catch(e => console.error(e));
+}
+
+$("login-btn").addEventListener("click", () => authenticate("/auth/login"));
+$("register-btn").addEventListener("click", () => authenticate("/auth/register"));
+$("password").addEventListener("keydown", e => { if (e.key === "Enter") authenticate("/auth/login"); });
+$("logout-btn").addEventListener("click", logout);
+$("add-btn").addEventListener("click", addProblem);
+
+if (token()) showApp();
+</script>
+</body>
+</html>
