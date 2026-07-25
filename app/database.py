@@ -6,7 +6,7 @@ variable on the host, never committed).
 """
 import os
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./tracker.db")
@@ -30,3 +30,18 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def ensure_schema() -> None:
+    """Apply the tiny migrations this project needs. create_all only creates
+    missing tables, so columns added after a database already exists have to
+    be bolted on here."""
+    inspector = inspect(engine)
+    if not inspector.has_table("problems"):
+        return  # fresh database, create_all will build everything current
+    columns = {c["name"] for c in inspector.get_columns("problems")}
+    if "archived" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE problems ADD COLUMN archived BOOLEAN NOT NULL DEFAULT FALSE")
+            )

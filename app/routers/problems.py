@@ -19,7 +19,7 @@ def list_problems(
     return db.scalars(
         select(models.Problem)
         .where(models.Problem.user_id == user.id)
-        .order_by(models.Problem.next_due, models.Problem.id)
+        .order_by(models.Problem.archived, models.Problem.next_due, models.Problem.id)
     ).all()
 
 
@@ -44,9 +44,34 @@ def due_queue(
     immediately, so adding one puts it straight into today's queue."""
     return db.scalars(
         select(models.Problem)
-        .where(models.Problem.user_id == user.id, models.Problem.next_due <= date.today())
+        .where(
+            models.Problem.user_id == user.id,
+            models.Problem.next_due <= date.today(),
+            models.Problem.archived.is_(False),
+        )
         .order_by(models.Problem.next_due, models.Problem.id)
     ).all()
+
+
+@router.patch("/problems/{problem_id}", response_model=schemas.ProblemOut)
+def update_problem(
+    problem_id: int,
+    body: schemas.ProblemPatch,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Edit a problem's details, or archive/restore it. Archiving hides the
+    problem from the queue and stats without deleting its rep history."""
+    problem = db.get(models.Problem, problem_id)
+    if problem is None or problem.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    # exclude_none: None only ever means "field not sent" — every real value
+    # is non-null (clearing url/pattern/notes is done with an empty string)
+    for field, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(problem, field, value)
+    db.commit()
+    db.refresh(problem)
+    return problem
 
 
 @router.post("/problems/{problem_id}/reps", response_model=schemas.ProblemOut)
@@ -83,27 +108,28 @@ def stats(user: models.User = Depends(get_current_user), db: Session = Depends(g
     today = date.today()
     week_ago = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=7)
 
+    # archived problems (and their reps) are invisible to stats; the rows come
+    # back if the problem is restored
+    active = (
+        models.Problem.user_id == user.id,
+        models.Problem.archived.is_(False),
+    )
     problems = db.scalar(
-        select(func.count())
-        .select_from(models.Problem)
-        .where(models.Problem.user_id == user.id)
+        select(func.count()).select_from(models.Problem).where(*active)
     )
     due_today = db.scalar(
         select(func.count())
         .select_from(models.Problem)
-        .where(models.Problem.user_id == user.id, models.Problem.next_due <= today)
+        .where(*active, models.Problem.next_due <= today)
     )
     total_reps = db.scalar(
-        select(func.count())
-        .select_from(models.Rep)
-        .join(models.Problem)
-        .where(models.Problem.user_id == user.id)
+        select(func.count()).select_from(models.Rep).join(models.Problem).where(*active)
     )
     reps_last_7 = db.scalar(
         select(func.count())
         .select_from(models.Rep)
         .join(models.Problem)
-        .where(models.Problem.user_id == user.id, models.Rep.created_at >= week_ago)
+        .where(*active, models.Rep.created_at >= week_ago)
     )
     return {
         "problems": problems,
@@ -129,7 +155,7 @@ def stats_by_pattern(
                 "due_today"
             ),
         )
-        .where(models.Problem.user_id == user.id)
+        .where(models.Problem.user_id == user.id, models.Problem.archived.is_(False))
         .group_by(models.Problem.pattern)
         .order_by(models.Problem.pattern)
     ).all()
@@ -142,7 +168,7 @@ def stats_by_pattern(
         )
         .select_from(models.Rep)
         .join(models.Problem)
-        .where(models.Problem.user_id == user.id)
+        .where(models.Problem.user_id == user.id, models.Problem.archived.is_(False))
         .group_by(models.Problem.pattern)
     ).all()
     reps = {row.pattern: row for row in rep_rows}

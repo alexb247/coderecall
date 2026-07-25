@@ -45,6 +45,10 @@ class Problem(Base):
     rep_count: Mapped[int] = mapped_column(default=0)
     next_due: Mapped[date] = mapped_column(default=date.today, index=True)
 
+    # archived problems leave the queue and stats but keep their rep history,
+    # so retiring a problem is reversible
+    archived: Mapped[bool] = mapped_column(default=False)
+
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     owner = relationship("User", back_populates="problems")

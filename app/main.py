@@ -9,10 +9,11 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
-from .database import Base, engine
+from .database import Base, engine, ensure_schema
 from .routers import auth as auth_routes
 from .routers import problems as problem_routes
 
+ensure_schema()
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="CodeRecall", version="0.1.0")

@@ -74,6 +74,76 @@ def test_users_cannot_touch_each_others_problems(client):
     assert client.get("/problems", headers=h2).json() == []
 
 
+def test_patch_updates_only_sent_fields(client):
+    h = register(client, "edit@test.dev")
+    pid = client.post(
+        "/problems",
+        json={"name": "Two Sum", "pattern": "Arrays", "notes": "hash map"},
+        headers=h,
+    ).json()["id"]
+    r = client.patch(
+        f"/problems/{pid}",
+        json={"name": "Two Sum II", "url": "https://leetcode.com/problems/two-sum"},
+        headers=h,
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["name"] == "Two Sum II"
+    assert body["url"] == "https://leetcode.com/problems/two-sum"
+    assert body["pattern"] == "Arrays"  # untouched
+    assert body["notes"] == "hash map"  # untouched
+    assert body["archived"] is False
+
+
+def test_patch_rejects_empty_name(client):
+    h = register(client, "editbad@test.dev")
+    pid = client.post("/problems", json={"name": "3Sum"}, headers=h).json()["id"]
+    assert client.patch(f"/problems/{pid}", json={"name": ""}, headers=h).status_code == 422
+
+
+def test_patch_other_users_problem_404(client):
+    h1 = register(client, "editowner@test.dev")
+    h2 = register(client, "editintruder@test.dev")
+    pid = client.post("/problems", json={"name": "LRU Cache"}, headers=h1).json()["id"]
+    r = client.patch(f"/problems/{pid}", json={"name": "stolen"}, headers=h2)
+    assert r.status_code == 404
+
+
+def test_archive_removes_from_queue_and_stats_but_keeps_history(client):
+    h = register(client, "archive@test.dev")
+    pid = client.post(
+        "/problems", json={"name": "Two Sum", "pattern": "Arrays"}, headers=h
+    ).json()["id"]
+    client.post("/problems", json={"name": "Min Stack", "pattern": "Stack"}, headers=h)
+    client.post(f"/problems/{pid}/reps", json={"grade": 0}, headers=h)
+
+    r = client.patch(f"/problems/{pid}", json={"archived": True}, headers=h)
+    assert r.json()["archived"] is True
+
+    assert [p["name"] for p in client.get("/queue", headers=h).json()] == ["Min Stack"]
+    s = client.get("/stats", headers=h).json()
+    assert s["problems"] == 1
+    assert s["total_reps"] == 0  # the archived problem's rep is hidden, not deleted
+    assert [r["pattern"] for r in client.get("/stats/patterns", headers=h).json()] == ["Stack"]
+
+    # still visible in the library, flagged, with history intact
+    lib = client.get("/problems", headers=h).json()
+    archived = next(p for p in lib if p["id"] == pid)
+    assert archived["archived"] is True
+    assert archived["rep_count"] == 1
+
+
+def test_restore_puts_problem_and_history_back(client):
+    h = register(client, "restore@test.dev")
+    pid = client.post("/problems", json={"name": "Coin Change"}, headers=h).json()["id"]
+    client.post(f"/problems/{pid}/reps", json={"grade": 0}, headers=h)
+    client.patch(f"/problems/{pid}", json={"archived": True}, headers=h)
+    client.patch(f"/problems/{pid}", json={"archived": False}, headers=h)
+    s = client.get("/stats", headers=h).json()
+    assert s["problems"] == 1
+    assert s["total_reps"] == 1  # history came back with the problem
+
+
 def test_pattern_stats_groups_and_counts(client):
     h = register(client, "patterns@test.dev")
     arrays = {"pattern": "Arrays & Hashing"}

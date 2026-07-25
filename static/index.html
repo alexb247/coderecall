@@ -121,6 +121,15 @@
   td.mono{font-family:var(--mono);font-size:12px;white-space:nowrap}
   .due-now{color:var(--fail);font-weight:600}
   .no-pattern{color:var(--ink-soft);font-style:italic}
+  .btn-mini{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:3px 8px;font-size:11px;font-family:var(--mono);color:var(--ink)}
+  .btn-mini:hover{border-color:var(--ink)}
+  td.actions{white-space:nowrap;text-align:right}
+  tr.archived-row td, tr.archived-row a{color:var(--ink-soft)}
+  .archived-tag{font-style:italic}
+  .edit-row td{background:var(--paper)}
+  .edit-row input{margin-bottom:6px;font-size:13px;padding:6px 8px}
+  .edit-actions{display:flex;gap:8px}
+  #library-error{color:var(--fail);font-size:13px;min-height:16px;margin-top:6px}
   footer{margin-top:40px;font-size:12px;color:var(--ink-soft);text-align:center}
   @media(prefers-reduced-motion:no-preference){
     .stack-card{transition:transform .15s ease}
@@ -328,32 +337,94 @@ async function logRep(problemId, grade) {
   } catch (e) { $("card-confirm").textContent = e.message; }
 }
 
+let library = [];
+let editingId = null;
+
+function escAttr(text) { return esc(text).replace(/"/g, "&quot;"); }
+
+function libraryRow(p, today) {
+  if (p.id === editingId) {
+    return `<tr class="edit-row"><td colspan="6">
+      <input id="e-name" value="${escAttr(p.name)}" placeholder="Name" aria-label="Name">
+      <input id="e-url" value="${escAttr(p.url)}" placeholder="Link" aria-label="Link">
+      <input id="e-pattern" value="${escAttr(p.pattern)}" placeholder="Pattern" aria-label="Pattern">
+      <input id="e-notes" value="${escAttr(p.notes)}" placeholder="Notes" aria-label="Notes">
+      <div class="edit-actions">
+        <button class="btn-mini" data-act="save" data-id="${p.id}">Save</button>
+        <button class="btn-mini" data-act="cancel" data-id="${p.id}">Cancel</button>
+      </div>
+    </td></tr>`;
+  }
+  const due = new Date(p.next_due + "T00:00:00");
+  const dueLabel = due <= today
+    ? '<span class="due-now">today</span>'
+    : due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const name = p.url
+    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>`
+    : esc(p.name);
+  const actions = p.archived
+    ? `<button class="btn-mini" data-act="restore" data-id="${p.id}">Restore</button>`
+    : `<button class="btn-mini" data-act="edit" data-id="${p.id}">Edit</button>
+       <button class="btn-mini" data-act="archive" data-id="${p.id}">Archive</button>`;
+  return `<tr${p.archived ? ' class="archived-row"' : ""}>
+    <td>${name}</td>
+    <td>${esc(p.pattern || "")}</td>
+    <td class="mono">${p.rep_count}</td>
+    <td class="mono">${p.interval_days}d</td>
+    <td class="mono">${p.archived ? '<span class="archived-tag">archived</span>' : dueLabel}</td>
+    <td class="actions">${actions}</td>
+  </tr>`;
+}
+
 function renderLibrary(problems) {
-  $("library-count").textContent = problems.length ? problems.length + " problems" : "";
+  library = problems;
+  const archived = problems.filter(p => p.archived).length;
+  $("library-count").textContent = problems.length
+    ? problems.length + " problems" + (archived ? ` (${archived} archived)` : "")
+    : "";
   if (!problems.length) {
     $("library").innerHTML = `<div class="empty">Your library is empty. Every problem you add starts its rep cycle today.</div>`;
     return;
   }
   const today = new Date(); today.setHours(0,0,0,0);
-  const rows = problems.map(p => {
-    const due = new Date(p.next_due + "T00:00:00");
-    const dueLabel = due <= today
-      ? '<span class="due-now">today</span>'
-      : due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    const name = p.url
-      ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>`
-      : esc(p.name);
-    return `<tr>
-      <td>${name}</td>
-      <td>${esc(p.pattern || "")}</td>
-      <td class="mono">${p.rep_count}</td>
-      <td class="mono">${p.interval_days}d</td>
-      <td class="mono">${dueLabel}</td>
-    </tr>`;
-  }).join("");
+  const rows = problems.map(p => libraryRow(p, today)).join("");
   $("library").innerHTML = `<table>
-    <thead><tr><th>Problem</th><th>Pattern</th><th>Reps</th><th>Interval</th><th>Next due</th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
+    <thead><tr><th>Problem</th><th>Pattern</th><th>Reps</th><th>Interval</th><th>Next due</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <div id="library-error" role="alert"></div>`;
+  $("library").querySelectorAll("[data-act]").forEach(btn => {
+    const id = Number(btn.dataset.id);
+    btn.addEventListener("click", () => {
+      const act = btn.dataset.act;
+      if (act === "edit") { editingId = id; renderLibrary(library); }
+      else if (act === "cancel") { editingId = null; renderLibrary(library); }
+      else if (act === "save") saveEdit(id);
+      else if (act === "archive") patchProblem(id, { archived: true });
+      else if (act === "restore") patchProblem(id, { archived: false });
+    });
+  });
+}
+
+async function patchProblem(id, payload) {
+  try {
+    await api(`/problems/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+    editingId = null;
+    await loadAll();
+  } catch (e) {
+    const err = $("library-error");
+    if (err) err.textContent = e.message;
+  }
+}
+
+function saveEdit(id) {
+  const name = $("e-name").value.trim();
+  if (!name) { $("library-error").textContent = "Name cannot be empty."; return; }
+  return patchProblem(id, {
+    name,
+    url: $("e-url").value.trim(),
+    pattern: $("e-pattern").value.trim(),
+    notes: $("e-notes").value.trim(),
+  });
 }
 
 /* ---------- add problem ---------- */

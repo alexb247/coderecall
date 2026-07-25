@@ -91,6 +91,6 @@ and stats.
 
 - [x] Stats by pattern (which NeetCode sections are weakest)
 - [ ] Daily streak
-- [ ] Edit / retire problems
+- [x] Edit / retire problems
 - [ ] Deploy: Render + Neon Postgres, seeded demo account
 - [ ] CI: GitHub Actions running the test suite on every push

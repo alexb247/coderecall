@@ -22,6 +22,16 @@ class ProblemIn(BaseModel):
     notes: str = Field(default="", max_length=5000)
 
 
+class ProblemPatch(BaseModel):
+    """Partial update: only the fields present in the request are applied."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    url: str | None = Field(default=None, max_length=500)
+    pattern: str | None = Field(default=None, max_length=100)
+    notes: str | None = Field(default=None, max_length=5000)
+    archived: bool | None = None
+
+
 class ProblemOut(ProblemIn):
     model_config = ConfigDict(from_attributes=True)
 
@@ -30,6 +40,7 @@ class ProblemOut(ProblemIn):
     interval_days: int
     rep_count: int
     next_due: date
+    archived: bool
 
 
 class RepIn(BaseModel):
