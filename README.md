@@ -93,4 +93,4 @@ and stats.
 - [ ] Daily streak
 - [x] Edit / retire problems
 - [ ] Deploy: Render + Neon Postgres, seeded demo account
-- [ ] CI: GitHub Actions running the test suite on every push
+- [x] CI: GitHub Actions running the test suite on every push
