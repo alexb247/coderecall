@@ -109,7 +109,6 @@ and stats.
 ## Roadmap
 
 - [x] Stats by pattern (which NeetCode sections are weakest)
-- [ ] Daily streak
 - [x] Edit / retire problems
 - [ ] Deploy: Render + Neon Postgres, seeded demo account
 - [x] CI: GitHub Actions running the test suite on every push
