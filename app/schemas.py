@@ -41,3 +41,11 @@ class StatsOut(BaseModel):
     due_today: int
     total_reps: int
     reps_last_7_days: int
+
+
+class PatternStatsOut(BaseModel):
+    pattern: str
+    problems: int
+    total_reps: int
+    failed_reps: int
+    due_today: int

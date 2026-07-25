@@ -38,7 +38,7 @@ def test_short_password_rejected(client):
 
 
 def test_routes_require_token(client):
-    for path in ("/problems", "/queue", "/stats"):
+    for path in ("/problems", "/queue", "/stats", "/stats/patterns"):
         assert client.get(path).status_code == 401
 
 
@@ -72,6 +72,48 @@ def test_users_cannot_touch_each_others_problems(client):
     r = client.post(f"/problems/{pid}/reps", json={"grade": 2}, headers=h2)
     assert r.status_code == 404
     assert client.get("/problems", headers=h2).json() == []
+
+
+def test_pattern_stats_groups_and_counts(client):
+    h = register(client, "patterns@test.dev")
+    arrays = {"pattern": "Arrays & Hashing"}
+    p1 = client.post("/problems", json={"name": "Two Sum", **arrays}, headers=h).json()["id"]
+    client.post("/problems", json={"name": "Group Anagrams", **arrays}, headers=h)
+    p3 = client.post("/problems", json={"name": "Min Stack", "pattern": "Stack"}, headers=h).json()["id"]
+
+    client.post(f"/problems/{p1}/reps", json={"grade": 0}, headers=h)  # fail
+    client.post(f"/problems/{p1}/reps", json={"grade": 2}, headers=h)
+    client.post(f"/problems/{p3}/reps", json={"grade": 2}, headers=h)
+
+    rows = client.get("/stats/patterns", headers=h).json()
+    assert [r["pattern"] for r in rows] == ["Arrays & Hashing", "Stack"]
+
+    arrays_row, stack_row = rows
+    assert arrays_row["problems"] == 2
+    assert arrays_row["total_reps"] == 2
+    assert arrays_row["failed_reps"] == 1
+    assert arrays_row["due_today"] == 1  # Group Anagrams unrepped; Two Sum rescheduled
+
+    assert stack_row["problems"] == 1
+    assert stack_row["total_reps"] == 1
+    assert stack_row["failed_reps"] == 0
+    assert stack_row["due_today"] == 0
+
+
+def test_pattern_stats_handles_missing_pattern_and_no_reps(client):
+    h = register(client, "nopattern@test.dev")
+    client.post("/problems", json={"name": "Word Ladder"}, headers=h)
+    rows = client.get("/stats/patterns", headers=h).json()
+    assert rows == [
+        {"pattern": "", "problems": 1, "total_reps": 0, "failed_reps": 0, "due_today": 1}
+    ]
+
+
+def test_pattern_stats_only_count_own_problems(client):
+    h1 = register(client, "mine@test.dev")
+    h2 = register(client, "theirs@test.dev")
+    client.post("/problems", json={"name": "Two Sum", "pattern": "Arrays"}, headers=h1)
+    assert client.get("/stats/patterns", headers=h2).json() == []
 
 
 def test_stats_counts(client):

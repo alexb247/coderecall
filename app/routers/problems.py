@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -111,3 +111,49 @@ def stats(user: models.User = Depends(get_current_user), db: Session = Depends(g
         "total_reps": total_reps,
         "reps_last_7_days": reps_last_7,
     }
+
+
+@router.get("/stats/patterns", response_model=list[schemas.PatternStatsOut])
+def stats_by_pattern(
+    user: models.User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Per-pattern breakdown: where the problems are, where the reps go, and
+    where the failures cluster — the signal for which sections to drill."""
+    today = date.today()
+
+    problem_rows = db.execute(
+        select(
+            models.Problem.pattern,
+            func.count().label("problems"),
+            func.sum(case((models.Problem.next_due <= today, 1), else_=0)).label(
+                "due_today"
+            ),
+        )
+        .where(models.Problem.user_id == user.id)
+        .group_by(models.Problem.pattern)
+        .order_by(models.Problem.pattern)
+    ).all()
+
+    rep_rows = db.execute(
+        select(
+            models.Problem.pattern,
+            func.count().label("total_reps"),
+            func.sum(case((models.Rep.grade == 0, 1), else_=0)).label("failed_reps"),
+        )
+        .select_from(models.Rep)
+        .join(models.Problem)
+        .where(models.Problem.user_id == user.id)
+        .group_by(models.Problem.pattern)
+    ).all()
+    reps = {row.pattern: row for row in rep_rows}
+
+    return [
+        {
+            "pattern": row.pattern,
+            "problems": row.problems,
+            "total_reps": reps[row.pattern].total_reps if row.pattern in reps else 0,
+            "failed_reps": reps[row.pattern].failed_reps if row.pattern in reps else 0,
+            "due_today": row.due_today,
+        }
+        for row in problem_rows
+    ]

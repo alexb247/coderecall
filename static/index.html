@@ -120,6 +120,7 @@
   tr:last-child td{border-bottom:none}
   td.mono{font-family:var(--mono);font-size:12px;white-space:nowrap}
   .due-now{color:var(--fail);font-weight:600}
+  .no-pattern{color:var(--ink-soft);font-style:italic}
   footer{margin-top:40px;font-size:12px;color:var(--ink-soft);text-align:center}
   @media(prefers-reduced-motion:no-preference){
     .stack-card{transition:transform .15s ease}
@@ -162,6 +163,11 @@
       <h2>Due now <span class="count" id="queue-count"></span></h2>
       <div id="stack-wrap"></div>
       <div id="remaining-note"></div>
+    </section>
+
+    <section id="patterns-section" class="hidden">
+      <h2>By pattern</h2>
+      <div id="pattern-stats"></div>
     </section>
 
     <section>
@@ -233,11 +239,14 @@ function logout() {
 let queue = [];
 
 async function loadAll() {
-  const [q, problems, stats] = await Promise.all([api("/queue"), api("/problems"), api("/stats")]);
+  const [q, problems, stats, patternStats] = await Promise.all([
+    api("/queue"), api("/problems"), api("/stats"), api("/stats/patterns"),
+  ]);
   queue = q;
   renderQueue();
   renderLibrary(problems);
   renderStats(stats);
+  renderPatternStats(patternStats);
 }
 
 function renderStats(s) {
@@ -246,6 +255,22 @@ function renderStats(s) {
     `<span><b>${s.problems}</b> tracked</span>` +
     `<span><b>${s.reps_last_7_days}</b> reps this week</span>` +
     `<span><b>${s.total_reps}</b> all time</span>`;
+}
+
+function renderPatternStats(rows) {
+  const section = $("patterns-section");
+  if (!rows.length) { section.classList.add("hidden"); return; }
+  section.classList.remove("hidden");
+  const body = rows.map(r => `<tr>
+      <td>${r.pattern ? esc(r.pattern) : '<span class="no-pattern">(no pattern)</span>'}</td>
+      <td class="mono">${r.problems}</td>
+      <td class="mono">${r.total_reps}</td>
+      <td class="mono">${r.failed_reps ? `<span class="due-now">${r.failed_reps}</span>` : "0"}</td>
+      <td class="mono">${r.due_today}</td>
+    </tr>`).join("");
+  $("pattern-stats").innerHTML = `<table>
+    <thead><tr><th>Pattern</th><th>Problems</th><th>Reps</th><th>Failed</th><th>Due</th></tr></thead>
+    <tbody>${body}</tbody></table>`;
 }
 
 function esc(text) {
