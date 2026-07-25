@@ -2,8 +2,11 @@
 
     uvicorn app.main:app --reload
 
-Interactive API docs are served automatically at /docs.
+In production, run `python -m app.main`, which binds to the PORT the host
+assigns (Render sets it as an environment variable). Interactive API docs are
+served automatically at /docs.
 """
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -26,3 +29,9 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(STATIC_DIR / "index.html")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("app.main:app", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))

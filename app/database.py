@@ -11,11 +11,23 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./tracker.db")
 
-# SQLite needs this flag because FastAPI may touch the connection from
-# different threads. Postgres does not use it.
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+# Hosts (Render, Neon, Heroku) hand out postgres:// or postgresql:// URLs, but
+# SQLAlchemy needs the driver spelled out to pick psycopg 3 over psycopg2.
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
 
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+if DATABASE_URL.startswith("sqlite"):
+    # SQLite needs this flag because FastAPI may touch the connection from
+    # different threads. Postgres does not use it.
+    engine_kwargs = {"connect_args": {"check_same_thread": False}}
+else:
+    # Serverless Postgres (Neon) drops idle connections when it autosuspends;
+    # pre-ping replaces dead pooled connections instead of erroring on them.
+    engine_kwargs = {"pool_pre_ping": True}
+
+engine = create_engine(DATABASE_URL, **engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 
 

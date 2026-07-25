@@ -80,6 +80,24 @@ uvicorn app.main:app --reload
 
 Then open http://127.0.0.1:8000. Interactive API docs are at `/docs`.
 
+## Deploy (Render + Neon)
+
+The app needs no code changes to run in production: `DATABASE_URL` switches it
+to Postgres (any `postgres://` / `postgresql://` URL is normalized to the
+psycopg 3 driver), and the start command binds to the `PORT` Render assigns.
+
+1. Create a [Neon](https://neon.tech) project and copy its connection string.
+2. On [Render](https://render.com), create a **Web Service** from this repo:
+   - **Build command:** `pip install -r requirements.txt`
+   - **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Environment variables:**
+     - `DATABASE_URL` — the Neon connection string
+     - `SECRET_KEY` — a long random string, e.g. from
+       `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`
+     - `PYTHON_VERSION` — `3.12.4`
+3. Tables are created on first boot. To seed the demo account, run
+   `python3 seed.py` once locally with `DATABASE_URL` set to the Neon string.
+
 ## Tests
 
 `pytest` runs two suites against a throwaway database: unit tests for the

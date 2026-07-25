@@ -3,5 +3,6 @@ uvicorn
 SQLAlchemy
 bcrypt
 PyJWT
+psycopg[binary]
 pytest
 httpx
