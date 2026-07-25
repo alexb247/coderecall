@@ -7,6 +7,13 @@ def register(client, email):
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
+def test_index_answers_get_and_head(client):
+    assert client.get("/").status_code == 200
+    r = client.head("/")
+    assert r.status_code == 200
+    assert r.content == b""  # HEAD: headers only
+
+
 def test_register_then_login(client):
     register(client, "login@test.dev")
     r = client.post(

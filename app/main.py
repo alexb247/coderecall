@@ -26,7 +26,9 @@ app.include_router(problem_routes.router)
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
-@app.get("/", include_in_schema=False)
+# HEAD is included because uptime monitors and load-balancer health checks
+# probe with it; FastAPI does not add it to GET routes automatically.
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 def index():
     return FileResponse(STATIC_DIR / "index.html")
 
