@@ -120,3 +120,7 @@ and stats.
 - [x] Edit / retire problems
 - [x] Deploy: Render + Neon Postgres, seeded demo account
 - [x] CI: GitHub Actions running the test suite on every push
+
+## License
+
+[MIT](LICENSE)
