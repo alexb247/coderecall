@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from app import models
 from app.auth import hash_password
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, ensure_schema
 
 DEMO_EMAIL = "demo@coderecall.app"
 DEMO_PASSWORD = "try-coderecall"
@@ -25,6 +25,9 @@ SAMPLE = [
 
 
 def main() -> None:
+    # migrate first: against a database created before the archived column
+    # existed, create_all alone leaves the column missing and inserts fail
+    ensure_schema()
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
