@@ -94,6 +94,7 @@ psycopg 3 driver), and the start command binds to the `PORT` Render assigns.
      - `DATABASE_URL` — the Neon connection string
      - `SECRET_KEY` — a long random string, e.g. from
        `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`
+       (required: on Postgres the app refuses to start without it)
      - `PYTHON_VERSION` — `3.12.4`
 3. Tables are created on first boot. To seed the demo account, run
    `python3 seed.py` once locally with `DATABASE_URL` set to the Neon string.
