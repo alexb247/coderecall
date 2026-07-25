@@ -4,8 +4,11 @@ A spaced-repetition trainer for coding interview prep. You log the problems you
 solve, grade every cold rep, and a scheduling algorithm decides when each one
 comes back, so review time goes to the problems your memory is actually losing.
 
-**Live demo:** _coming in week 3 (deploy milestone)_
+**Live demo:** https://coderecall-7qpk.onrender.com
 **Demo login:** `demo@coderecall.app` / `try-coderecall`
+
+> The demo runs on a free Render instance that sleeps when idle, so the first
+> load can take up to a minute while it wakes. After that it is snappy.
 
 ## Why this exists
 
@@ -96,8 +99,13 @@ psycopg 3 driver), and the start command binds to the `PORT` Render assigns.
        `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`
        (required: on Postgres the app refuses to start without it)
      - `PYTHON_VERSION` — `3.12.4`
-3. Tables are created on first boot. To seed the demo account, run
-   `python3 seed.py` once locally with `DATABASE_URL` set to the Neon string.
+3. Tables are created on first boot. To seed the demo account, run seed.py
+   once locally against the remote database — single-quote the URL so the
+   shell does not interpret the `?` and `&` in it:
+
+   ```bash
+   DATABASE_URL='postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require' python3 seed.py
+   ```
 
 ## Tests
 
@@ -110,5 +118,5 @@ and stats.
 
 - [x] Stats by pattern (which NeetCode sections are weakest)
 - [x] Edit / retire problems
-- [ ] Deploy: Render + Neon Postgres, seeded demo account
+- [x] Deploy: Render + Neon Postgres, seeded demo account
 - [x] CI: GitHub Actions running the test suite on every push
